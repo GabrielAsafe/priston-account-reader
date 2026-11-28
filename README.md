@@ -66,7 +66,7 @@ python3 integrations/etervale/install.py "$ETERVALE"
 dotnet build "$ETERVALE/tools/PristonTale.DevAccounts" -c Release -m:1 -warnaserror
 ```
 
-O instalador acrescenta apenas o comando `import-universal` ao DevAccounts e copia `UniversalImport.cs`. Guarda `Program.cs.original`; é idempotente para a mesma versão e recusa source inesperada. Rever `git -C "$ETERVALE" diff` e não publicar a integração no Etervale sem revisão. O Reader não tem dependência de execução do Etervale para exportar.
+A atualização de v11 para a versão com limites de peso reconhece o hash do adaptador publicado, guarda `UniversalImport.cs.original` e recusa versões modificadas. Recompila sempre o DevAccounts após instalar/atualizar. O instalador acrescenta apenas o comando `import-universal` ao DevAccounts e copia `UniversalImport.cs`. Guarda `Program.cs.original`; é idempotente para a mesma versão e recusa source inesperada. Rever `git -C "$ETERVALE" diff` e não publicar a integração no Etervale sem revisão. O Reader não tem dependência de execução do Etervale para exportar.
 
 ## 5. Rever catálogo e preparar mapa
 
@@ -98,7 +98,7 @@ python3 integrations/etervale/stage.py plan \
   --mapping private/mapping.json
 ```
 
-O plano cria uma cópia SQLite consistente (inclui WAL), valida catálogo, recria itens em memória e lista `ready`/`unresolved`. Para aceitar contagens brutas de itens acumuláveis e aging candidato, acrescentar `--accept-raw-counts --accept-aging-candidates` **ao plan e ao apply**, após revisão. Cada repetição exige um caminho de staging novo (ex. `migration-plan-v2.db`). O original nunca é modificado pelo wrapper. Não promover uma base de teste para produção.
+O plano cria uma cópia SQLite consistente (inclui WAL), valida catálogo, recria itens em memória e lista `ready`/`unresolved`. Para aceitar contagens brutas de itens acumuláveis e aging candidato, acrescentar `--accept-raw-counts --accept-aging-candidates` **ao plan e ao apply**, após revisão. O relatório inclui `CarriedWeight`, `MaxWeight`, HP/MP/stamina e limites de armazenamento, bem como `Destination` de cada registo aceite. Por padrão, não importa registos que excedam o peso ou espaço das mochilas. Com `--overflow-to-warehouse` (usar no plan e apply), tenta transferir registos completos para o armazém, depois de reservar espaço para o armazém original. Se não couber, o registo fica bloqueado e permanece no backup; não se distribuem atributos automaticamente. Não há garantia de preservar todos os itens em caso de limites insuficientes. Cada repetição exige um caminho de staging novo (ex. `migration-plan-v2.db`). O original nunca é modificado pelo wrapper. Não promover uma base de teste para produção.
 
 ## 7. Criar a conta e a personagem
 
@@ -151,7 +151,7 @@ Confirma conta, senha, compatibilidade com cliente, personagem e mesmo PID entre
 
 ## 9. Validar em jogo
 
-Conferir nível, tier, pontos livres, gold, mochila principal/secundária, armazém, aging e especializações. Alocar atributos/skills e equipar manualmente. Sair e voltar a entrar para confirmar persistência. Se a personagem só anda, comparar peso atual/máximo e stamina: o Etervale força caminhada quando sobrecarregada. O importador v11 valida espaço, mas não garante peso abaixo do limite quando os pontos ficam livres. Guardar itens no armazém ou alocar os atributos desejados; não alterar regras de movimento. A causa deste caso ainda não foi comprovada. Nenhuma migração integral está garantida.
+Conferir nível, tier, pontos livres, gold, mochila principal/secundária, armazém, aging e especializações. Alocar atributos/skills e equipar manualmente. Sair e voltar a entrar para confirmar persistência. Se a personagem só anda, comparar peso atual/máximo e stamina: o Etervale força caminhada quando sobrecarregada. O importador v11 validava espaço, mas não garantia peso abaixo do limite quando os pontos ficavam livres. A versão com limites de peso recusa sobrecarga e inicializa vitais completos; testar primeiro num novo staging. Não corrige bases já migradas automaticamente. Guardar itens no armazém ou alocar os atributos desejados; não alterar regras de movimento. A causa deste caso ainda não foi comprovada. Nenhuma migração integral está garantida.
 
 ## 10. Desenvolvimento
 
@@ -161,6 +161,6 @@ Conferir nível, tier, pontos livres, gold, mochila principal/secundária, armaz
 
 `python3 -m unittest discover -s tests -v` funciona num clone limpo; testes dependentes de evidência real fazem skip explícito. Para reproduzir a regressão histórica, copiar **localmente** do pacote v11 as pastas `results/`, `evidence/`, `validation-v5/`, `validation-v6/`, `validation-v7/`, `validation-v10/` (ignoradas pelo Git). Os outros scripts históricos continuam disponíveis; `priston.py historico --help` requer os ficheiros privados e o IPv4 explícito. Os docs históricos completos e relatórios continuam no ZIP v11, não devem ser publicados sem revisão.
 
-Próximos passos: validar peso/vitais, completar mapeamentos, melhorar recuperação das especializações, conservar informação de variantes, automatizar validação de persistência e testar outras contas. Não alterar o motor do Etervale para facilitar a migração sem justificar. Testar sempre numa cópia nova.
+[Roadmap e critérios de aceitação](docs/ROADMAP.md). Próximos passos: compilar e validar peso/vitais no Etervale real, completar mapeamentos, melhorar recuperação das especializações, conservar informação de variantes, automatizar validação de persistência e testar outras contas. Não alterar o motor do Etervale para facilitar a migração sem justificar. Testar sempre numa cópia nova.
 
 Referências: [perfis binários](docs/FORMATOS.md), [source Summit](docs/REFERENCIAS.md), [adaptador](docs/ADAPTADOR.md). Não assumir que o protocolo Summit é idêntico ao Reloaded. Não há licença de redistribuição definida para este repositório; manter privado até decisão do proprietário.

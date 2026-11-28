@@ -1,0 +1,25 @@
+# Roadmap de desenvolvimento
+
+Trabalhar em branches pequenas, com testes, revisão e dados sintéticos. Nunca publicar evidências de contas ou bases de dados. O repositório é atualmente público; não contém as capturas históricas.
+
+## P1 — migração jogável
+
+- [ ] Validar no Etervale real o patch de peso/vitais: plan + apply numa cópia nova, sem ultrapassar MaxWeight; testar com e sem overflow e com armazém cheio. Verificar `Destination`, `relocated`, IDs, aging, pontos e gold; entrar, correr, sair e voltar a entrar. Não assumir que o excesso de peso foi a causa comprovada.
+- [ ] Teste de integração nativo automatizado com catálogo sintético (carga abaixo/acima do limite, segundo inventário, armazém cheio, rollback de registo, aging, pontos livres, persistência). Não copiar assets/DB privados para CI.
+- [ ] Rever os 18 registos pendentes da migração de referência (8 nomes divergentes, 6 sem definição regular, 2 specs de equipamentos, 2 registos incompletos/espelho); 2 bloqueios adicionais de metadados do armazém. Catálogo real necessário; não substituir por aproximações silenciosas.
+- [ ] Recuperar specs dos 34 sheltoms recriados sem spec; confirmar máscaras com evidência visual. Não extrapolar máscaras Summit.
+- [ ] Verificar variantes, mixing, contagens, aging não confirmado, quest/skills e temporizadores; distinguir perda aceite de dado desconhecido.
+
+## P2 — cobertura e segurança
+
+- [ ] Completar armazém e distribuidor com novas evidências autorizadas, sem tráfego de autenticação.
+- [ ] Vários personagens por conta, associação explícita do armazém, testes com capturas independentes.
+- [ ] Validação do esquema universal e relatório de cobertura por campo; importação idempotente/atómica em staging e auditoria pós-importação.
+- [ ] Separar perfil de origem do adaptador destino e documentar compatibilidade por versão.
+
+## P3 — utilização
+
+- [ ] Interface gráfica de revisão de backups, mapeamentos e plan/apply; sem login automático na origem.
+- [ ] Empacotamento, CI com fixtures sintéticas, releases e changelog.
+
+A primeira correção proposta usa regras de peso e armazenamento nativas do Etervale. Não modifica o motor do jogo, não aloca atributos e não altera uma base existente. O SDK .NET e catálogo real não estão disponíveis no ambiente de preparação; a compilação e teste de integração local continuam obrigatórios.
