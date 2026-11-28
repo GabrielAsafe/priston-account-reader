@@ -20,6 +20,9 @@ class WarehouseTests(unittest.TestCase):
     def test_partial(self):
         x=warehouse.item(self.record()[:500],0,False)
         self.assertIsNone(x['stats_candidate'])
+        self.assertIn('required_level',x['partial_stats_candidate']['fields'])
+        self.assertIn('spec_job_mask_raw',x['partial_stats_candidate']['missing_fields'])
+        self.assertNotIn('spec_job_mask_raw',x['partial_stats_candidate']['fields'])
     def test_wrong_code(self):
         r=self.record();r[0]=1
         with self.assertRaises(ValueError):warehouse.item(r,0,True)

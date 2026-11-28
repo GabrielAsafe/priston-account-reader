@@ -23,3 +23,12 @@ Trabalhar em branches pequenas, com testes, revisão e dados sintéticos. Nunca 
 - [ ] Empacotamento, CI com fixtures sintéticas, releases e changelog.
 
 A primeira correção proposta usa regras de peso e armazenamento nativas do Etervale. Não modifica o motor do jogo, não aloca atributos e não altera uma base existente. O SDK .NET e catálogo real não estão disponíveis no ambiente de preparação; a compilação e teste de integração local continuam obrigatórios.
+
+
+## Progresso do patch de recuperação
+
+- Patch de peso compilado no Fedora (.NET 10); execução plan/apply e teste em jogo ainda pendentes. Novo auditor read-only compara a gravação com o relatório nativo.
+- Relatório de revisão por registo: candidatos bilingues, equivalências de código/nome, masks confirmadas e conflitos, aprovação individual explícita.
+- Reanálise de capturas disponíveis: um fragmento de armazém compatível; 50 records completos e 500 bytes do seguinte. O prefixo parcial agora preserva 26 campos candidatos; 22 ausentes continuam ausentes. O fragmento seguinte é opaco e não foi interpretado. Gold desconhecido.
+- Distribuidor: observação histórica de 6/48 entradas, sem novo perfil binário confirmado; anexação de páginas transcritas e verificadas por hash, sem misturar snapshots. Faltam páginas e confirmação dos campos.
+- Nenhuma nova equivalência definitiva, máscara ou prémio foi aprovado por falta de catálogo real completo e tooltips adicionais. A nova auditoria e revisão são ferramentas para avançar nestes pontos, não declaração de migração completa.
