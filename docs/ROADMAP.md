@@ -1,49 +1,36 @@
-# Roadmap de desenvolvimento
+# Development roadmap
 
-Trabalhar em branches pequenas, com testes, revisão e dados sintéticos. Nunca publicar evidências de contas ou bases de dados. O repositório é atualmente público; não contém as capturas históricas.
+Use small branches, reviewed pull requests, and synthetic fixtures. Keep private captures, account exports, mappings, screenshots, logs and databases out of Git.
 
-## P1 — migração jogável
+## Validated milestone: playable partial migration
 
-- [ ] Validar no Etervale real o patch de peso/vitais: plan + apply numa cópia nova, sem ultrapassar MaxWeight; testar com e sem overflow e com armazém cheio. Verificar `Destination`, `relocated`, IDs, aging, pontos e gold; entrar, correr, sair e voltar a entrar. Não assumir que o excesso de peso foi a causa comprovada.
-- [ ] Teste de integração nativo automatizado com catálogo sintético (carga abaixo/acima do limite, segundo inventário, armazém cheio, rollback de registo, aging, pontos livres, persistência). Não copiar assets/DB privados para CI.
-- [ ] Rever os 18 registos pendentes da migração de referência (8 nomes divergentes, 6 sem definição regular, 2 specs de equipamentos, 2 registos incompletos/espelho); 2 bloqueios adicionais de metadados do armazém. Catálogo real necessário; não substituir por aproximações silenciosas.
-- [ ] Recuperar specs dos 34 sheltoms recriados sem spec; confirmar máscaras com evidência visual. Não extrapolar máscaras Summit.
-- [ ] Verificar variantes, mixing, contagens, aging não confirmado, quest/skills e temporizadores; distinguir perda aceite de dado desconhecido.
+- [x] Offline export and portable account format; explicit warehouse association.
+- [x] Native account/character creation in an isolated SQLite copy; unallocated progression, native aging, weight limits and full initial vitals.
+- [x] Catalog review, explicit per-record mapping approvals and evidence-scoped specialization proposals.
+- [x] Native report v2 and read-only audit of saved item code, quantity, aging and native specialization mask; synthetic audit tests.
+- [x] Visual distributor stack coverage with overlap deduplication, distinct counter/stack/unit totals and provenance; tooltip fingerprint matching.
+- [x] Reference native plan: 137/154 accepted, 17 item blockers plus two warehouse metadata blockers; weight 475/489 and full vitals. Operator reported successful in-game migration.
 
-## P2 — cobertura e segurança
+The reference test does not independently establish an audit PASS, exact source rolls or a full relogin/persistence check. The previous weight hypothesis is not proven as the sole cause of walking.
 
-- [ ] Completar armazém e distribuidor com novas evidências autorizadas, sem tráfego de autenticação.
-- [ ] Vários personagens por conta, associação explícita do armazém, testes com capturas independentes.
-- [ ] Validação do esquema universal e relatório de cobertura por campo; importação idempotente/atómica em staging e auditoria pós-importação.
-- [ ] Separar perfil de origem do adaptador destino e documentar compatibilidade por versão.
+## P1 — improve fidelity and reliability
 
-## P3 — utilização
+- [ ] Confirm fresh apply audit and item-by-item persistence after relogin; add automated native integration tests for weight, both bag pages, full warehouse, rollback, aging and unallocated points.
+- [ ] Resolve 17 item blockers: eight name discrepancies, six missing regular definitions, two partial/possible mirror records and one placement/weight blocker (Wyvern Armor). Review the catalog rather than silently substituting items.
+- [ ] Improve deterministic bag/warehouse packing without bypassing native storage rules or spending points.
+- [ ] Test the separately prepared experimental mapping: nine mask-inferred specialization corrections and three equipment aliases. Confirm additional source masks with direct evidence; do not equate legacy and destination masks.
+- [ ] Preserve exact variants, mixing, rolls, counts, learned skills, quests and premium expiry where supported. Explicitly document any accepted loss.
 
-- [ ] Interface gráfica de revisão de backups, mapeamentos e plan/apply; sem login automático na origem.
-- [ ] Empacotamento, CI com fixtures sintéticas, releases e changelog.
+## P2 — coverage and safety
 
-A primeira correção proposta usa regras de peso e armazenamento nativas do Etervale. Não modifica o motor do jogo, não aloca atributos e não altera uma base existente. O SDK .NET e catálogo real não estão disponíveis no ambiente de preparação; a compilação e teste de integração local continuam obrigatórios.
+- [ ] Recover more binary warehouse data (50 full records and one partial currently), resolve gold for the same snapshot, and recognize the following opaque fragment only with evidence.
+- [ ] Distributor: visual list complete by operator confirmation, 17 stacks, counter 48/800, quantity sum 102; reconcile counter semantics and decode binary records. Only two catalog suggestions so far. Verify or implement a native pending-reward mechanism in Etervale with expiry and idempotency tests before importing rewards; do not substitute starter gifts.
+- [ ] Test independent accounts and multiple characters, including explicit warehouse association.
+- [ ] Strengthen universal schema validation, field coverage, and atomic/idempotent staging import. Keep the reader independent from the destination adapter and document version compatibility.
 
+## P3 — usability
 
-## Progresso do patch de recuperação
+- [ ] Graphical backup review, mapping approval and plan/apply interface (no automated source login).
+- [ ] Packaging, public synthetic CI fixtures, releases and changelog.
 
-- Patch de peso compilado no Fedora (.NET 10); execução plan/apply e teste em jogo ainda pendentes. Novo auditor read-only compara a gravação com o relatório nativo.
-- Relatório de revisão por registo: candidatos bilingues, equivalências de código/nome, masks confirmadas e conflitos, aprovação individual explícita.
-- Reanálise de capturas disponíveis: um fragmento de armazém compatível; 50 records completos e 500 bytes do seguinte. O prefixo parcial agora preserva 26 campos candidatos; 22 ausentes continuam ausentes. O fragmento seguinte é opaco e não foi interpretado. Gold desconhecido.
-- Distribuidor: observação histórica de 6/48 entradas, sem novo perfil binário confirmado; anexação de páginas transcritas e verificadas por hash, sem misturar snapshots. Faltam páginas e confirmação dos campos.
-- Nenhuma nova equivalência definitiva, máscara ou prémio foi aprovado por falta de catálogo real completo e tooltips adicionais. A nova auditoria e revisão são ferramentas para avançar nestes pontos, não declaração de migração completa.
-
-## Revisão de evidências visuais (patch seguinte)
-
-- [x] Separar contador UI, stacks visíveis e soma de quantidades; sobreposições deduplicadas por posição, cobertura visual por confirmação do operador, regressão do formato anterior.
-- [x] Cruzar fingerprints de tooltips com registos completos; recusar correspondências ambíguas; produzir evidência por instância, sem inferir automaticamente a máscara de toda a família.
-- [x] Rever stacks do distribuidor contra o catálogo, sem alterar o importador nativo nem criar prémios.
-- [ ] Confirmar semântica do contador e protocolo binário do distribuidor; validação do catálogo e entrega nativa de prémios com regras de expiração, sem reiniciar temporizadores.
-- [ ] Rever as propostas privadas na base real, compilar plano, validar peso e vitais e testar a nova conta. Armazém binário continua parcial; nenhuma fotografia recente substitui automaticamente o gold da captura anterior.
-
-## Auditoria de especialização e decisões de migração
-
-- [x] Gerar propostas por evidência direta, separando inferência por máscara (opt-in); verificar mapa anterior ao aplicar.
-- [x] Reportar máscara nativa efetiva em cada registo pronto e verificar agregados persistidos por código, aging e spec. Compatibilidade de leitura com relatórios v1; testes Python sintéticos.
-- [ ] Compilar adaptador v2 e executar plan/apply no catálogo local real. Aprovar explicitamente aliases de equipamento com recriação aproximada; manter consumíveis/teleportes e variantes sem prova funcional por resolver. O mapa experimental pode perder specs ainda desconhecidas.
-- [ ] Distribuidor: apenas revisão de catálogo e preservação de stacks; verificar se existe infraestrutura de recompensas pendentes na versão Etervale usada e, se necessário, desenvolver suporte nativo separado antes da importação, com testes de validade e idempotência. Não reutilizar os starter gifts.
+The current reference migration used the conservative private mapping; experimental candidates and remaining blockers are not treated as imported. Existing staging databases are never automatically modified by a new adapter version.
