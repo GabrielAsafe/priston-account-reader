@@ -164,3 +164,83 @@ Conferir nível, tier, pontos livres, gold, mochila principal/secundária, armaz
 [Roadmap e critérios de aceitação](docs/ROADMAP.md). Próximos passos: compilar e validar peso/vitais no Etervale real, completar mapeamentos, melhorar recuperação das especializações, conservar informação de variantes, automatizar validação de persistência e testar outras contas. Não alterar o motor do Etervale para facilitar a migração sem justificar. Testar sempre numa cópia nova.
 
 Referências: [perfis binários](docs/FORMATOS.md), [source Summit](docs/REFERENCIAS.md), [adaptador](docs/ADAPTADOR.md). Não assumir que o protocolo Summit é idêntico ao Reloaded. Não há licença de redistribuição definida para este repositório; manter privado até decisão do proprietário.
+
+
+## 11. Revisão de recuperação (depois do patch de peso)
+
+Este passo complementa, não substitui, o `plan` nativo. Não aprova automaticamente nomes parecidos nem extrapola máscaras de classe. Guarda todos os outputs em `private/`.
+
+### Catálogo e especialização
+
+```bash
+ETERVALE="$HOME/Transferências/Etervale-git"
+python3 integrations/etervale/review_pending.py \
+  --db "$ETERVALE/data/pristontale.db" --backup private/universal.json \
+  --mapping private/mapping.json --out private/recovery-review.json
+```
+
+O relatório lista cada registo, candidatos por código/nome, nível observado, overrides existentes (incluindo `specClass:0`), máscaras confirmadas visualmente e conflitos. Um alias é **hipótese**, não prova de equivalência. A opção `--spec-evidence private/spec-evidence.json` permite fornecer uma lista de observações manuais, cada uma com `id`, `code`, `mask`, `label` e `reference` (tooltip/captura). O ID, código e máscara devem corresponder ao backup; referências são fornecidas pelo operador, não validadas automaticamente por visão. Uma classe vista num item não autoriza conversão automática de todos os itens com a mesma máscara. Se o relatório mostra um conflito, não aplicar a hipótese global.
+
+Depois de rever o catálogo e as evidências, cria `private/approvals.json` com decisões individuais, por exemplo (valores **fictícios**):
+
+```json
+[{"id":"Hero:0","source_code":"0x01042B00","mask":4,"reason":"tooltip e catálogo revistos","mapping":{"key":"WM127","specClass":7}}]
+```
+
+```bash
+python3 integrations/etervale/review_pending.py \
+  --db "$ETERVALE/data/pristontale.db" --backup private/universal.json \
+  --mapping private/mapping.json --approvals private/approvals.json \
+  --out private/mapping-reviewed.json
+```
+
+Preserva os overrides anteriores não alterados, recusa código/máscara divergentes, IDs repetidos, registos parciais/espelhos e chaves ausentes do catálogo regular. O `plan` nativo ainda é obrigatório. Não inventar equivalência de variante/premium/quest, contagem, aging ou spec para obter 100%.
+
+### Armazém e distribuidor: cobertura e evidência
+
+```bash
+python3 src/coverage.py private/warehouse.pcapng private/distributor.pcapng \
+  --client "$CLIENT_IP" --out private/coverage.json
+```
+
+Relata fragmentos reconhecidos, erros de framing e metadados do pacote seguinte, sem exportar payloads opacos nem fundir sessões. O parser de armazém também conserva os campos inteiramente presentes num prefixo parcial, em `partial_stats_candidate`, sem completar com zeros; o item continua parcial e não importável. Reexporta para uma pasta nova com `priston.py armazem` para obter os campos adicionais.
+
+Para novas páginas visuais, cria `private/pages.json` com a estrutura abaixo, usando fotos da **mesma observação** e nomes/quantidades transcritos fielmente. Substitui os valores de exemplo e calcula cada hash com `sha256sum private/photo.jpg`.
+
+```json
+{
+  "schema":"priston.visual-pages/1", "kind":"distributor", "snapshot":"sessao-01",
+  "character":"Hero", "total":2, "capacity":800,
+  "pages":[{"photo":"photo.jpg","sha256":"HASH_REAL","start_index":0,
+    "displayed_total":2,"capacity":800,"items":[{"name":"Item A","quantity":1}]}]
+}
+```
+
+Para armazém, `kind` é `warehouse`; `total` e `capacity` devem ser conhecidos nessa observação. `start_index` é zero-based e não pode ser inferido do nome do item. Páginas sobrepostas têm de concordar; duplicados em posições diferentes são conservados. Não inventar contador ou ordem se não estiverem visíveis. Pode incluir `expires_in_days_at_capture` quando observado.
+
+```bash
+python3 src/observations.py --backup private/universal.json \
+  --manifest private/pages.json --out private/universal-with-pages.json
+```
+
+As observações visuais ficam separadas do snapshot binário. Uma lista visual completa **não** torna os records binários completos, não prova gold e não é importada automaticamente. O distribuidor não tem ainda perfil binário reconhecido e o adaptador não recria prémios pendentes: conserva-os como evidência.
+
+### Validação nativa do peso e auditoria depois da migração
+
+Usa o patch de peso já compilado e uma cópia de staging nova, mantendo o servidor de teste encerrado durante o apply/audit. Executa `plan` com o mapa revisto (ou o experimental anterior), `--overflow-to-warehouse` e as flags aceites; compara peso e capacidade. Revê `blocked` e `Destination`. Não aceitar omissões sem analisar. Exemplo de apply **parcial**, só após essa revisão:
+
+```bash
+set -o pipefail
+python3 integrations/etervale/stage.py apply \
+  --repo "$ETERVALE" --db "$ETERVALE/data/pristontale.db" \
+  --stage "$ETERVALE/data/migration-playable-v3.db" \
+  --backup private/universal.json --account migration_test \
+  --mapping private/mapping.json --overflow-to-warehouse \
+  --accept-recreated-stats --accept-aging-candidates --accept-raw-counts \
+  --allow-partial | tee private/apply-v3.log
+python3 integrations/etervale/verify_import.py \
+  --db "$ETERVALE/data/migration-playable-v3.db" --account migration_test \
+  --apply-log private/apply-v3.log --out private/audit-v3.json
+```
+
+Auditoria só de leitura: verifica conta normal não bloqueada, personagens, nível/tier, pontos, dinheiro, vitais, limites reportados pelo motor, quantidade/código/aging agregados por destino, instâncias únicas e totais do armazém. Não verifica rolls/spec exatas nem recalcula stats no motor Python. Requer relatório de **apply concluído**, antes de jogar; após ações em jogo os valores podem mudar legitimamente. Depois inicia servidor/cliente conforme secção 8, testa corrida e relogin. Se houver `FAIL`, não promover a base.

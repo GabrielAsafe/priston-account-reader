@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 import struct
 import reader
-from item_layout import decode_candidates
+from item_layout import decode_candidates, decode_rc300_prefix
 
 OPCODE = 0x48470047
 STRIDE = 788
@@ -39,6 +39,8 @@ def item(r,index,complete):
             'potion_count_raw':reader.i32(r,328),'record_bytes':len(r),
             'status':'structurally_consistent' if complete else 'partial_record',
             'stats_candidate':decode_candidates(bytes(16)+r[INFO_OFFSET:]) if complete else None}
+    if not complete:
+        result['partial_stats_candidate'] = decode_rc300_prefix(bytes(16)+r[INFO_OFFSET:])
     return result
 
 def first_fragment(m):
