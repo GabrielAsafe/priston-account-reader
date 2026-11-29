@@ -101,6 +101,8 @@ def approve(backup, catalog, mapping, approvals):
             raise ValueError('duplicate, incomplete or mismatched approval')
         seen.add(ident)
         previous=result.get(ident,result.get(i.get('code'),{}))
+        if 'previous_mapping' in a and a['previous_mapping']!=previous:
+            raise ValueError('stale previous mapping; regenerate review')
         override={**previous,**a['mapping']}
         if override.get('key') not in keys or set(override)-{'key','count','aging','specClass'}:
             raise ValueError('invalid mapping key or fields')

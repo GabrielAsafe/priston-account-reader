@@ -277,3 +277,31 @@ python3 integrations/etervale/review_pending.py \
 ```
 
 `approvals-optional-name-candidates.json` é uma lista separada de equivalências candidatas, não uma aprovação automática. Revê identidade, stats e função; se aprovares, usa o comando acima com o novo ficheiro de propostas e `--mapping private/mapping-reviewed.json`, escrevendo outro nome de saída. Faz `plan` numa nova cópia de staging com `private/universal-reviewed.json` e o mapa resultante. Mantém o `--overflow-to-warehouse` opcional, e aceita apenas as perdas/quantidades que reveste. Não há mudança C# neste patch. A versão anterior continua a não importar observações de distribuidor: são dados de preservação até existir suporte nativo validado. Nunca promover os manifests, fotografias ou mapeamentos privados para Git.
+
+## 12. Aplicar especializações observadas e auditar a gravação
+
+A partir de um relatório `recovery-review-v2.json` já gerado com as evidências dos tooltips, prepara uma lista de propostas por instância. Por padrão, só propõe alterações de especialização com observação direta e identidade já mapeada ou coincidente por código/nome. Não altera a base, não aprova aliases, não substitui overrides não nulos e não replica máscaras desconhecidas. `--include-mask-candidates` é uma opção experimental: propõe adicionalmente recuperar classes de registos anteriormente recriados com `specClass:0`, inferidas de outra instância com a mesma máscara. Não é uma confirmação visual individual. Revê o JSON antes de aplicar; cada entrada contém `previous_mapping` para recusar alterações se o mapa de base entretanto mudou.
+
+```bash
+ETERVALE="$HOME/Transferências/Etervale-git"
+python3 integrations/etervale/prepare_approvals.py \
+  --review private/recovery-review-v2.json --out private/approvals-direct.json
+# Depois de rever as propostas:
+python3 integrations/etervale/review_pending.py \
+  --db "$ETERVALE/data/pristontale.db" --backup private/universal-reviewed.json \
+  --mapping private/mapping.json --approvals private/approvals-direct.json \
+  --out private/mapping-direct.json
+python3 integrations/etervale/install.py "$ETERVALE"
+dotnet build "$ETERVALE/tools/PristonTale.DevAccounts" -c Release -m:1 -warnaserror
+set -o pipefail
+python3 integrations/etervale/stage.py plan \
+  --repo "$ETERVALE" --db "$ETERVALE/data/pristontale.db" \
+  --stage "$ETERVALE/data/migration-plan-spec.db" \
+  --backup private/universal-reviewed.json --account migration_test \
+  --mapping private/mapping-direct.json --overflow-to-warehouse \
+  --accept-raw-counts --accept-aging-candidates | tee private/plan-spec.log
+```
+
+A versão 2 do relatório nativo apresenta `RequestedSpecClass` e `JobSpecMask` (máscara do destino efetivamente criada; não é a máscara legada). O motor pode impor uma classe fixa do template mesmo quando se solicita classe 0. Uma especialização não nula pedida mas diferente da criada é bloqueada. `verify_import.py` compara agora código, quantidade, aging e máscara nativa por destino para relatórios v2. Relatórios anteriores continuam auditáveis, mas indicam `specialization_checked: false`. Esta comparação não prova fidelidade dos rolls, nem substitui verificação em jogo. O instalador conserva backups de versões anteriores com nomes por hash se necessário e recusa alterações locais desconhecidas. Usar uma cópia nova para o apply e os mesmos flags do plan; se existirem bloqueios, só usar `--allow-partial` após revisão explícita.
+
+O distribuidor permanece separado dos itens possuídos. `distributor_records` contém apenas sugestões por nome/alias; nenhuma aprovação de inventário se aplica a recompensas. Uma entrega fiel depende de suporte nativo a prémios pendentes, verificação do efeito e prazo original e semântica do contador. Não converter automaticamente em itens da mochila, reiniciar prazos ou usar starter gifts/GM como substituto. Se não há equivalente, conservar o stack no backup.

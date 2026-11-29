@@ -23,7 +23,7 @@ internal static class UniversalImport
     private sealed record Warehouse(long? Gold, SourceItem[] Items, bool Complete);
     private sealed record SourceItem(string Id, string? Code, string? LegacyKey, string? Name, int? Count, int? RawCount, uint? SpecMask, int? Aging, bool AgingConfirmed, int? AgingCandidate, bool Mirror, bool Partial);
     private sealed record Override(string Key, int? Count = null, int? Aging = null, int? SpecClass = null);
-    private sealed record Decision(string Id, string? SourceCode, string? SourceName, string? Key, string Status, string Detail, int? Count = null, int? Aging = null, string? Destination = null);
+    private sealed record Decision(string Id, string? SourceCode, string? SourceName, string? Key, string Status, string Detail, int? Count = null, int? Aging = null, string? Destination = null, uint? JobSpecMask = null, int? RequestedSpecClass = null);
     private static string Fold(string? s) => string.Concat((s ?? "").Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark && char.IsLetterOrDigit(c))).ToUpperInvariant();
     private static short Tier(int level) => (short)new[] {20, 40, 60, 80}.Count(n => level >= n);
     public static async Task<int> Run(List<string> a, IServiceProvider provider, IAccountRepository accounts, ICharacterRepository characters, CharacterClassRegistry classes)
@@ -82,7 +82,7 @@ internal static class UniversalImport
         }
         var blocked = decisions.Count(d => d.Status != "ready");
         Console.WriteLine(JsonSerializer.Serialize(new {
-            mode=a[1], catalogCount=byKey.Count, blocked,
+            mode=a[1], reportVersion=2, catalogCount=byKey.Count, blocked,
             characters=ready.Select(x => new {x.Src.Name,x.Live.Level,x.Live.Tier,x.Live.StatPoints,x.Live.SkillPoints,x.Live.EliteSkillPoints,x.Live.Money,
                 x.Live.CarriedWeight, x.Live.Derived.MaxWeight, x.Live.Life, x.Live.MaxLife, x.Live.Mana, x.Live.MaxMana, x.Live.Stamina, x.Live.MaxStamina}),
             warehouse=storage is null ? null : new {storage.Count,storage.Weight,storage.Money,WarehouseStorage.MaxItems,WarehouseStorage.MaxWeight},
@@ -121,7 +121,7 @@ internal static class UniversalImport
 
         void Recreate(SourceItem i, PlayerCharacter? live, WarehouseStorage? store)
         {
-            void Report(string status,string detail,string? key=null,int? count=null,int? aging=null,string? destination=null) => decisions.Add(new(i.Id,i.Code,i.Name,key,status,detail,count,aging,destination));
+            void Report(string status,string detail,string? key=null,int? count=null,int? aging=null,string? destination=null,uint? jobSpecMask=null,int? requestedSpecClass=null) => decisions.Add(new(i.Id,i.Code,i.Name,key,status,detail,count,aging,destination,jobSpecMask,requestedSpecClass));
             if (i.Mirror || i.Partial) { Report("unresolved", "possible duplicate or incomplete source record"); return; }
             map.TryGetValue(i.Id,out var ov); if (ov is null && i.Code is not null) map.TryGetValue(i.Code,out ov);
             var key=ov?.Key ?? i.LegacyKey;
@@ -144,10 +144,14 @@ internal static class UniversalImport
                 var item=ItemRoller.CreatePerfect(def,n,spec);
                 if (age>0 && !AgingRules.Ageable(item)) { Report("unresolved","destination refuses aging",key);return; }
                 for(var level=0;level<age;level++) AgingRules.LevelUp(item,AgingStone.None);
-                if(item.UpgradeLevel!=age) throw new InvalidOperationException("aging mismatch"); copies.Add(item);
+                if(item.UpgradeLevel!=age) throw new InvalidOperationException("aging mismatch");
+                if (spec != 0 && item.JobSpecMask != spec) { Report("unresolved","native specialization differs from requested class",key); return; }
+                copies.Add(item);
             }
             // A record is indivisible: do not split it between character and warehouse.
             var weight = copies.Sum(item => (long)CarriedWeight.Of(item));
+            var actualMask = copies[0].JobSpecMask;
+            if (copies.Any(item => item.JobSpecMask != actualMask)) throw new InvalidOperationException("inconsistent native specialization");
             bool TryPlaceRecord(PlayerCharacter? owner, WarehouseStorage? warehouse)
             {
                 var placed = new List<(Inventory Grid, Guid Id)>();
@@ -176,20 +180,20 @@ internal static class UniversalImport
             const string recreated = "recreated using native perfect roll; original stats/mixing not copied; unconfirmed aging defaults to zero";
             if (live is null)
             {
-                if (TryPlaceRecord(null,store)) Report("ready",recreated,key,count,age,"warehouse");
+                if (TryPlaceRecord(null,store)) Report("ready",recreated,key,count,age,"warehouse",actualMask,srcSpec);
                 else Report("unresolved","no legal warehouse space/weight for complete record",key);
                 return;
             }
             var fitsWeight = CarriedWeight.Of(live) + weight <= live.Derived.MaxWeight;
             if (fitsWeight && TryPlaceRecord(live,null))
             {
-                Report("ready",recreated,key,count,age,"character");
+                Report("ready",recreated,key,count,age,"character",actualMask,srcSpec);
                 return;
             }
             // Only the explicitly selected overflow policy permits changing source ownership location.
             if (store is not null && TryPlaceRecord(null,store))
             {
-                Report("ready",recreated + "; relocated from character to warehouse",key,count,age,"overflow-warehouse");
+                Report("ready",recreated + "; relocated from character to warehouse",key,count,age,"overflow-warehouse",actualMask,srcSpec);
                 return;
             }
             Report("unresolved",fitsWeight ? "no legal bag space for complete record (warehouse unavailable or full)" :

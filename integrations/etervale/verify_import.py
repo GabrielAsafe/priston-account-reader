@@ -38,19 +38,25 @@ def saved_items(text):
 def audit(db, account, report):
     if report.get('mode')!='apply':raise ValueError('apply report required')
     expected=defaultdict(Counter); actual=defaultdict(Counter); errors=[]; ids=set(); details=[]
+    spec_audit=report.get('reportVersion',1)>=2
+    def signature(code,aging,mask=None):
+        if not spec_audit:return (code,aging)
+        if type(mask) is not int or not 0<=mask<=0xffffffff:raise ValueError('invalid or absent native specialization mask')
+        return (code,aging,mask)
     chars={c['Name']:c for c in report['characters']}
     for d in report['decisions']:
         if d['Status']!='ready':continue
         dest=d['Destination']; owner=d['Id'].rsplit(':',1)[0] if dest=='character' else 'warehouse'
         if dest not in ('character','warehouse','overflow-warehouse') or (dest=='character' and owner not in chars):raise ValueError('unknown destination')
-        expected[owner][(item_code(d['Key']),d['Aging'])]+=d['Count']
+        expected[owner][signature(item_code(d['Key']),d['Aging'],d.get('JobSpecMask'))]+=d['Count']
     def collect(owner,items):
         for i in items:
             id=i['InstanceId']
             if id in ids:errors.append('duplicate instance ID')
             ids.add(id)
             if type(i['Count']) is not int or i['Count']<1:errors.append('invalid saved count')
-            actual[owner][(i['Code'],i['UpgradeLevel'])]+=i['Count']
+            # SavedItem defaults JobSpecMask to zero; absent is legal only for saved data.
+            actual[owner][signature(i['Code'],i['UpgradeLevel'],i.get('JobSpecMask',0))]+=i['Count']
     with closing(sqlite3.connect(Path(db).resolve(strict=True).as_uri()+'?mode=ro',uri=True)) as conn:
         conn.row_factory=sqlite3.Row;conn.execute('PRAGMA query_only=ON');conn.execute('BEGIN')
         a=conn.execute('SELECT id,gm_level,is_blocked FROM accounts WHERE user_id=?',(account,)).fetchone()
@@ -76,8 +82,8 @@ def audit(db, account, report):
             if w is not None and (wh['money']!=w['Money'] or len(items)!=w['Count'] or w['Weight']>w['MaxWeight'] or w['Count']>w['MaxItems']):errors.append('warehouse totals mismatch')
         conn.rollback()
     for owner in set(expected)|set(actual):
-        if expected[owner]!=actual[owner]:errors.append(f'{owner}: item code/count/aging mismatch')
-    return {'schema':'etervale.import-audit/1','ok':not errors,'errors':errors,'characters':details,'saved_unique_instances':len(ids),'scope':'fresh DB vs apply report; aggregates by code/aging; not an in-game test or original specialization verification'}
+        if expected[owner]!=actual[owner]:errors.append(f'{owner}: item code/count/aging'+('/specialization' if spec_audit else '')+' mismatch')
+    return {'schema':'etervale.import-audit/1','ok':not errors,'errors':errors,'characters':details,'saved_unique_instances':len(ids),'specialization_checked':spec_audit,'scope':'fresh DB vs apply report; aggregates by code/aging'+('/native specialization mask' if spec_audit else '')+'; not an in-game test or original specialization verification'}
 
 
 def main():

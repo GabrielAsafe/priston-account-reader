@@ -40,3 +40,10 @@ A primeira correção proposta usa regras de peso e armazenamento nativas do Ete
 - [x] Rever stacks do distribuidor contra o catálogo, sem alterar o importador nativo nem criar prémios.
 - [ ] Confirmar semântica do contador e protocolo binário do distribuidor; validação do catálogo e entrega nativa de prémios com regras de expiração, sem reiniciar temporizadores.
 - [ ] Rever as propostas privadas na base real, compilar plano, validar peso e vitais e testar a nova conta. Armazém binário continua parcial; nenhuma fotografia recente substitui automaticamente o gold da captura anterior.
+
+## Auditoria de especialização e decisões de migração
+
+- [x] Gerar propostas por evidência direta, separando inferência por máscara (opt-in); verificar mapa anterior ao aplicar.
+- [x] Reportar máscara nativa efetiva em cada registo pronto e verificar agregados persistidos por código, aging e spec. Compatibilidade de leitura com relatórios v1; testes Python sintéticos.
+- [ ] Compilar adaptador v2 e executar plan/apply no catálogo local real. Aprovar explicitamente aliases de equipamento com recriação aproximada; manter consumíveis/teleportes e variantes sem prova funcional por resolver. O mapa experimental pode perder specs ainda desconhecidas.
+- [ ] Distribuidor: apenas revisão de catálogo e preservação de stacks; verificar se existe infraestrutura de recompensas pendentes na versão Etervale usada e, se necessário, desenvolver suporte nativo separado antes da importação, com testes de validade e idempotência. Não reutilizar os starter gifts.

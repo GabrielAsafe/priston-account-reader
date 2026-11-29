@@ -6,8 +6,9 @@ from pathlib import Path
 
 ANCHOR = '        "gm-audit" => await ShowAudit(argv),'
 LINE = '        "import-universal" => await UniversalImport.Run(argv, provider, accounts, characters, classes),'
-# Only the previously published v11 adapter is eligible for automatic replacement.
-PREVIOUS = {'6a6152c256b6e45d146f0be6903b072280c5518742a179a3bba04f4f7ad95218'}
+# Only the previously published adapters are eligible for automatic replacement.
+PREVIOUS = {'6a6152c256b6e45d146f0be6903b072280c5518742a179a3bba04f4f7ad95218',
+            'd99ac66074e72a71a867122da4acca4cf1f73116b35123a53d80cf397bcb80e9'}
 
 
 def install(repo, source=None):
@@ -26,11 +27,15 @@ def install(repo, source=None):
             raise ValueError('adapter differs; inspect manually')
         backup = adapter.with_suffix('.cs.original')
         if backup.exists():
-            raise ValueError('adapter backup already exists; inspect manually')
-        with backup.open('xb') as f:
-            f.write(existing)
+            backup = adapter.with_name('UniversalImport.cs.' + hashlib.sha256(existing).hexdigest() + '.original')
+        if backup.exists():
+            if backup.read_bytes() != existing:
+                raise ValueError('adapter backup differs; inspect manually')
+        else:
+            with backup.open('xb') as f:
+                f.write(existing)
         adapter.write_bytes(payload)
-        return 'Upgraded; previous adapter saved in UniversalImport.cs.original; rebuild DevAccounts'
+        return f'Upgraded; previous adapter saved in {backup.name}; rebuild DevAccounts'
     if s.count(ANCHOR) != 1 or adapter.exists():
         raise ValueError('Unexpected DevAccounts source; inspect manually')
     backup = program.with_suffix('.cs.original')
