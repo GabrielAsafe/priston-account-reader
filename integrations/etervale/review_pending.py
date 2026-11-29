@@ -47,6 +47,7 @@ def propose(backup, catalog, mapping, evidence=()):
     for group in comparisons:
         for row in group['records']:
             i=items[row['id']]; key=group['legacy_key']; override=mapping.get(i['id'],mapping.get(i.get('code'),{})); key=override.get('key',key)
+            key=key.upper() if key else None
             dest=regular.get(key); exact=group['exact_name_matches']; suggestions=[]
             if dest and key in exact: suggestions.append({'key':key,'reason':'same legacy key and normalized catalog name'})
             if len(exact)==1 and exact[0]!=key: suggestions.append({'key':exact[0],'reason':'unique normalized name; different code; verify identity'})
@@ -62,8 +63,30 @@ def propose(backup, catalog, mapping, evidence=()):
                               'current_override':override,'candidate':dest,'suggestions':suggestions,'specialization':spec,
                               'blocked_source':bool(i.get('mirror') or i.get('partial'))})
     return {'schema':'etervale.pending-review/1','policy':'review only; no mapping generated or approved; mask candidates are not proven across items',
-            'mask_evidence':{str(k):sorted(v) for k,v in sorted(observed.items())},'records':proposals}
+            'mask_evidence':{str(k):sorted(v) for k,v in sorted(observed.items())},'records':proposals,
+            'distributor_records':review_distributor(backup,catalog)}
 
+
+
+def review_distributor(backup, catalog):
+    """Name-only proposals for visual stacks; never convert them to inventory items."""
+    by_name=defaultdict(set)
+    regular={d['code'].upper():d for d in catalog if d['variant']==0}
+    for key,d in regular.items():
+        for name in d['names'].values():
+            if fold(name):by_name[fold(name)].add(key)
+    result=[]
+    for c in backup['characters']:
+        for snapshot in c.get('distributorObservations',[]):
+            for item in snapshot['entries']:
+                name=item['name']; exact=sorted(by_name[fold(name)])
+                alias=ALIASES.get(fold(name)); suggestions=[{'key':k,'reason':'normalized name only'} for k in exact]
+                if alias and alias[0] in regular and alias[1] in regular[alias[0]]['names'].values() and alias[0] not in exact:
+                    suggestions.append({'key':alias[0],'reason':'bilingual candidate; effect and duration must be verified'})
+                result.append({'character':c['name'],'snapshot':snapshot['snapshot'],'entry_index':item['entry_index'],
+                               'name':name,'quantity':item['quantity'],'expires_in_days_at_capture':item.get('expires_in_days_at_capture'),
+                               'suggestions':suggestions,'status':'review_only_not_imported'})
+    return result
 
 
 def approve(backup, catalog, mapping, approvals):

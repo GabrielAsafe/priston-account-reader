@@ -244,3 +244,36 @@ python3 integrations/etervale/verify_import.py \
 ```
 
 Auditoria só de leitura: verifica conta normal não bloqueada, personagens, nível/tier, pontos, dinheiro, vitais, limites reportados pelo motor, quantidade/código/aging agregados por destino, instâncias únicas e totais do armazém. Não verifica rolls/spec exatas nem recalcula stats no motor Python. Requer relatório de **apply concluído**, antes de jogar; após ações em jogo os valores podem mudar legitimamente. Depois inicia servidor/cliente conforme secção 8, testa corrida e relogin. Se houver `FAIL`, não promover a base.
+
+## Revisão de stacks do distribuidor e fingerprints de especialização
+
+O manifesto visual `priston.visual-pages/2` (apenas distribuidor) distingue `displayed_total`/`capacity` do contador da interface, `observed_stacks`, `observed_units` e `expected_stacks` (contagem de linhas confirmada pelo operador). As páginas usam índices absolutos, zero-based; sobreposições iguais são unidas, não somadas. Um nome repetido noutro índice não é fundido automaticamente. Um contador cortado numa foto fica `null`; pelo menos uma foto deve fornecer o contador completo. `operator_confirmed_end` só declara cobertura visual completa quando todos os índices esperados estão presentes; não prova a leitura binária. `missing_entries` é `null` quando não se conhece a contagem de linhas. A validade observada é relativa à data da captura, não uma nova duração no destino. Não resgatar nem criar prémios automaticamente.
+
+O manifesto `priston.tooltip-fingerprints/1` contém observações manuais com SHA-256, origem (`owner`, personagem ou `warehouse`), nome, classe visível (`label`) e pelo menos três campos do tooltip. Valores inteiros/listas são comparados exatamente; `{ "truncated_tenth": 2.1 }` corresponde a um campo positivo mostrado truncado a uma casa decimal. Apenas um único registo completo, não espelho, com máscara não nula pode produzir uma evidência por registo. Ambiguidades e divergências não alteram o backup. Não se infere uma classe para todos os itens com a mesma máscara.
+
+Os ficheiros privados de revisão podem ser guardados em `private/visual-review/` (extrair a pasta de evidências privada aí). Partir de `private/universal.json` e `private/mapping.json` como no processo anterior. Na raiz do Reader:
+
+```bash
+ETERVALE="$HOME/Transferências/Etervale-git"
+python3 src/observations.py --backup private/universal.json \
+  --manifest private/visual-review/distributor-manifest.json \
+  --out private/universal-reviewed.json
+python3 src/tooltip_evidence.py --backup private/universal-reviewed.json \
+  --manifest private/visual-review/tooltip-manifest.json \
+  --out private/spec-evidence.json
+python3 integrations/etervale/review_pending.py \
+  --db "$ETERVALE/data/pristontale.db" --backup private/universal-reviewed.json \
+  --mapping private/mapping.json --spec-evidence private/spec-evidence.json \
+  --out private/recovery-review-v2.json
+```
+
+`distributor_records` no relatório contém sugestões pelo nome do catálogo (ou tradução candidata), não mapeamentos aprovados. Não importar prémios como inventário, gold ou premium. Para aceitar as propostas de especialização diretamente observadas, rever o ficheiro `approvals-direct.json`, verificar que cada ID aparece em `spec-evidence.json` com classe/código/máscara concordantes e que o catálogo destino continua adequado. Depois, se aceites:
+
+```bash
+python3 integrations/etervale/review_pending.py \
+  --db "$ETERVALE/data/pristontale.db" --backup private/universal-reviewed.json \
+  --mapping private/mapping.json --approvals private/visual-review/approvals-direct.json \
+  --out private/mapping-reviewed.json
+```
+
+`approvals-optional-name-candidates.json` é uma lista separada de equivalências candidatas, não uma aprovação automática. Revê identidade, stats e função; se aprovares, usa o comando acima com o novo ficheiro de propostas e `--mapping private/mapping-reviewed.json`, escrevendo outro nome de saída. Faz `plan` numa nova cópia de staging com `private/universal-reviewed.json` e o mapa resultante. Mantém o `--overflow-to-warehouse` opcional, e aceita apenas as perdas/quantidades que reveste. Não há mudança C# neste patch. A versão anterior continua a não importar observações de distribuidor: são dados de preservação até existir suporte nativo validado. Nunca promover os manifests, fotografias ou mapeamentos privados para Git.

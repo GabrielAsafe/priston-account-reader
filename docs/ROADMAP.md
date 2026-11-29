@@ -32,3 +32,11 @@ A primeira correção proposta usa regras de peso e armazenamento nativas do Ete
 - Reanálise de capturas disponíveis: um fragmento de armazém compatível; 50 records completos e 500 bytes do seguinte. O prefixo parcial agora preserva 26 campos candidatos; 22 ausentes continuam ausentes. O fragmento seguinte é opaco e não foi interpretado. Gold desconhecido.
 - Distribuidor: observação histórica de 6/48 entradas, sem novo perfil binário confirmado; anexação de páginas transcritas e verificadas por hash, sem misturar snapshots. Faltam páginas e confirmação dos campos.
 - Nenhuma nova equivalência definitiva, máscara ou prémio foi aprovado por falta de catálogo real completo e tooltips adicionais. A nova auditoria e revisão são ferramentas para avançar nestes pontos, não declaração de migração completa.
+
+## Revisão de evidências visuais (patch seguinte)
+
+- [x] Separar contador UI, stacks visíveis e soma de quantidades; sobreposições deduplicadas por posição, cobertura visual por confirmação do operador, regressão do formato anterior.
+- [x] Cruzar fingerprints de tooltips com registos completos; recusar correspondências ambíguas; produzir evidência por instância, sem inferir automaticamente a máscara de toda a família.
+- [x] Rever stacks do distribuidor contra o catálogo, sem alterar o importador nativo nem criar prémios.
+- [ ] Confirmar semântica do contador e protocolo binário do distribuidor; validação do catálogo e entrega nativa de prémios com regras de expiração, sem reiniciar temporizadores.
+- [ ] Rever as propostas privadas na base real, compilar plano, validar peso e vitais e testar a nova conta. Armazém binário continua parcial; nenhuma fotografia recente substitui automaticamente o gold da captura anterior.
