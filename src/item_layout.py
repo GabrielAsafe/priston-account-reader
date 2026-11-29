@@ -60,3 +60,23 @@ def decode_candidates(record):
     return {'profile':'rc300-summit-aligned-candidate' if len(record)==548 else 'summit-win32-556',
             'confidence':'candidate', 'fields':values, 'nonfinite_fields':invalid,
             'aging_mixing_layout':'partial_candidate' if len(record)==548 else 'candidate'}
+
+
+def decode_rc300_prefix(record):
+    """Decode only fields wholly contained in a short RC3.00 item prefix.
+
+    Missing bytes remain absent (not zero). This is evidence, never a full item.
+    """
+    if not 16 <= len(record) < 548:
+        raise ValueError('expected incomplete RC3.00 item prefix')
+    values, invalid, missing = {}, [], []
+    for key, (offset, fmt) in {**EARLY, **SPECIAL, **TAIL_RC300}.items():
+        if offset + struct.calcsize('<'+fmt) > len(record):
+            missing.append(key); continue
+        vals = struct.unpack_from('<'+fmt, record, offset)
+        if any(isinstance(v,float) and not math.isfinite(v) for v in vals):
+            values[key]=None; invalid.append(key)
+        else:
+            values[key]=vals[0] if len(vals)==1 else list(vals)
+    return {'profile':'rc300-summit-aligned-candidate','confidence':'partial_prefix_candidate',
+            'fields':values,'missing_fields':missing,'nonfinite_fields':invalid}
